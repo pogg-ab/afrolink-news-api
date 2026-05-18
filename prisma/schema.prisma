@@ -1,0 +1,67 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  author
+  reader
+}
+
+enum ArticleStatus {
+  Draft
+  Published
+}
+
+model User {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  email     String    @unique
+  password  String    // Salted & hashed
+  role      Role
+  articles  Article[]
+  readLogs  ReadLog[]
+}
+
+model Article {
+  id             String          @id @default(uuid()) @db.Uuid
+  title          String          @db.VarChar(150)
+  content        String          @db.Text
+  category       String
+  status         ArticleStatus   @default(Draft)
+  authorId       String          @db.Uuid
+  author         User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt      DateTime        @default(now())
+  deletedAt      DateTime?       // Soft deletion timestamp
+  readLogs       ReadLog[]
+  dailyAnalytics DailyAnalytics[]
+
+  @@index([authorId])
+  @@index([status, deletedAt])
+}
+
+model ReadLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  articleId String   @db.Uuid
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  readerId  String?  @db.Uuid // Optional for guest reads
+  reader    User?    @relation(fields: [readerId], references: [id], onDelete: SetNull)
+  readAt    DateTime @default(now())
+
+  @@index([articleId])
+  @@index([readAt])
+}
+
+model DailyAnalytics {
+  id         String   @id @default(uuid()) @db.Uuid
+  articleId  String   @db.Uuid
+  article    Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  viewCount  Int      @default(0)
+  date       DateTime @db.Date // Aggregated GMT Date
+
+  @@unique([articleId, date])
+}
